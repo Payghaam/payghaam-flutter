@@ -44,10 +44,14 @@ class ApiBridge {
     }
   }
 
-  /// Clears native's mirrored identity. Call from `logout()`.
-  Future<void> clearIdentity() async {
+  /// Clears native's mirrored identity. Call from `logout()` with the
+  /// anonymous id Dart just rotated to, so native adopts it rather than minting
+  /// its own: two ids meant the guest's native activity (push token, events)
+  /// sat under one while the next login linked the other, and never merged.
+  Future<void> clearIdentity({required String anonymousId}) async {
     try {
-      await _methods.invokeMethod<void>('apiClearIdentity');
+      await _methods
+          .invokeMethod<void>('apiClearIdentity', {'anonymousId': anonymousId});
     } on MissingPluginException {
       // no-op — see [sync].
     }

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import 'api_bridge.dart';
 import 'api_client.dart';
+import 'channels.dart';
 import 'config.dart';
 import 'device_context.dart';
 import 'native_push_provider.dart';
@@ -27,6 +28,10 @@ class Payghaam with WidgetsBindingObserver {
   late ApiClient _api;
   final ApiBridge _bridge = ApiBridge();
   late UserManager _user;
+  // Batching for the HTTP fallback (web/desktop); see channels.dart.
+  late FallbackChannels _fallback;
+  ChannelIdentity get _channelIdentity =>
+      ChannelIdentity(_externalId, _anonymousId);
   final Storage _storage = Storage();
   // Defaults to native push (iOS APNs / Android FCM). Pass a different
   // PushProvider to initialize() to override (e.g. NoopPushProvider for
@@ -160,6 +165,7 @@ class Payghaam with WidgetsBindingObserver {
     _config = config;
     _api = ApiClient(config);
     _api.queue = OfflineQueue(_api.rawRequest);
+    _fallback = FallbackChannels(_api, () => _language);
     if (push != null) _push = push;
 
     _externalId = await _storage.getExternalId();
@@ -175,6 +181,7 @@ class Payghaam with WidgetsBindingObserver {
         _language = lang;
         await _storage.setLanguage(lang);
       },
+      fallback: _fallback,
     );
     _consentGiven = config.requireConsent ? await _storage.getConsent() : true;
     _initialized = true;
@@ -251,12 +258,7 @@ class Payghaam with WidgetsBindingObserver {
       try {
         await _bridge.identify(deviceContext: json);
       } on MissingPluginException {
-        await _api.identify(
-          externalId: _externalId,
-          anonymousId: _anonymousId,
-          language: _language,
-          deviceContext: json,
-        );
+        await _fallback.identify(_channelIdentity, json);
       }
       if (sessionStart) {
         try {
@@ -388,6 +390,12 @@ class Payghaam with WidgetsBindingObserver {
     }
     if (!_canSend) return;
 
+    // Started before the link identify, not after it: the native SDK (and the
+    // fallback batcher) merge calls that arrive within one window into a single
+    // identify. Awaiting the link first made login three requests — link, push
+    // token, profile — instead of one. Still never blocks [login].
+    final postLogin = _runPostLoginTasks();
+
     // Explicitly link anonymous ID with external ID on backend
     try {
       final ctx = await DeviceContext.collect(
@@ -398,19 +406,13 @@ class Payghaam with WidgetsBindingObserver {
       try {
         await _bridge.identify(deviceContext: json);
       } on MissingPluginException {
-        await _api.identify(
-          externalId: externalId,
-          anonymousId: _anonymousId,
-          language: _language,
-          deviceContext: json,
-        );
+        await _fallback.identify(_channelIdentity, json);
       }
     } catch (e) {
       _reportError(e, 'loginLink');
     }
 
-    // Network enrichment (push token + single identify with device context) runs in background.
-    unawaited(_runPostLoginTasks());
+    unawaited(postLogin);
   }
 
   /// Best-effort push registration and one identify — never blocks [login].
@@ -424,18 +426,28 @@ class Payghaam with WidgetsBindingObserver {
   }
 
   Future<void> _doPostLoginTasks() async {
-    final token = _pendingPushToken ?? await _push.getToken();
-    if (token != null) await _registerPushToken(token);
-    await _syncDeviceProfile(sessionStart: _sessions.noteForegroundResume());
+    // Concurrently, for the same reason login starts these early.
+    await Future.wait([
+      _syncDeviceProfile(sessionStart: _sessions.noteForegroundResume()),
+      () async {
+        final token = _pendingPushToken ?? await _push.getToken();
+        if (token != null) await _registerPushToken(token);
+      }(),
+    ]);
   }
 
   /// Clear the current user identity on this device.
   Future<void> logout() async {
+    // A pending fallback batch carries its own identity, so it still goes to
+    // the user who is logging out.
+    try {
+      await _fallback.batcher.flush();
+    } catch (_) {}
     _externalId = null;
     _api.identityHash = null;
     await _storage.setExternalId(null);
     _anonymousId = await _storage.resetAnonymousId();
-    unawaited(_bridge.clearIdentity());
+    unawaited(_bridge.clearIdentity(anonymousId: _anonymousId));
   }
 
   /// Track a custom event (drives journeys + analytics).
@@ -507,16 +519,14 @@ class Payghaam with WidgetsBindingObserver {
           appVersion: ctx.appVersion,
         );
       } on MissingPluginException {
-        await _api.addSubscription(
-          externalId: _externalId,
-          anonymousId: _anonymousId,
-          type: type,
-          token: token,
-          deviceModel: ctx.deviceModel,
-          deviceOs: deviceOs,
-          appVersion: ctx.appVersion,
-          sdk: ctx.sdkVersion,
-        );
+        await _fallback.register(_channelIdentity, {
+          'type': type.wire,
+          'token': token,
+          if (ctx.deviceModel != null) 'deviceModel': ctx.deviceModel,
+          if (deviceOs != null) 'deviceOs': deviceOs,
+          if (ctx.appVersion != null) 'appVersion': ctx.appVersion,
+          if (ctx.sdkVersion != null) 'sdk': ctx.sdkVersion,
+        });
       }
       _pendingPushToken = null;
     } catch (e) {

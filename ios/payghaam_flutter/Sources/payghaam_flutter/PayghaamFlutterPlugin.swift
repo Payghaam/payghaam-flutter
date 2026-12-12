@@ -147,7 +147,8 @@ public class PayghaamFlutterPlugin: NSObject, FlutterPlugin, UNUserNotificationC
       }
       result(nil)
     case "apiClearIdentity":
-      MainActor.assumeIsolated { Payghaam.shared.clearBridgeIdentity() }
+      let anonymousId = (call.arguments as? [String: Any])?["anonymousId"] as? String
+      MainActor.assumeIsolated { Payghaam.shared.clearBridgeIdentity(anonymousId: anonymousId) }
       result(nil)
     case "apiSetLanguage":
       let lang = (call.arguments as? [String: Any])?["language"] as? String

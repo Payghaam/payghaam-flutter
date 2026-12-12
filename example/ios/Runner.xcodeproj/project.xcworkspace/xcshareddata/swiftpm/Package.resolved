@@ -1,0 +1,14 @@
+{
+  "pins" : [
+    {
+      "identity" : "payghaam-ios",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/payghaam/payghaam-ios.git",
+      "state" : {
+        "revision" : "0d38b3fe59639afe3ce0ef2e3742e5a9759b2c47",
+        "version" : "0.1.9"
+      }
+    }
+  ],
+  "version" : 2
+}

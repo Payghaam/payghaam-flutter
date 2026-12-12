@@ -2,6 +2,7 @@ import 'package:flutter/services.dart' show MissingPluginException;
 
 import 'api_bridge.dart';
 import 'api_client.dart';
+import 'channels.dart';
 import 'config.dart';
 
 /// User-scoped operations: tags and additional channel subscriptions.
@@ -15,6 +16,7 @@ class UserManager {
   final String Function() _anonymousId;
   final bool Function() _canSend;
   final Future<void> Function(String? lang)? _onLanguageChanged;
+  final FallbackChannels _fallback;
 
   UserManager(
     this._bridge,
@@ -23,7 +25,12 @@ class UserManager {
     this._anonymousId,
     this._canSend, {
     Future<void> Function(String? lang)? onLanguageChanged,
-  }) : _onLanguageChanged = onLanguageChanged;
+    FallbackChannels? fallback,
+  })  : _onLanguageChanged = onLanguageChanged,
+        _fallback = fallback ?? FallbackChannels(_api, () => null);
+
+  ChannelIdentity get _identity =>
+      ChannelIdentity(_externalId(), _anonymousId());
 
   /// Set a single tag (key-value pair) on the current user for audience
   /// segmentation. Shorthand for `addTags({key: value})`.
@@ -60,11 +67,9 @@ class UserManager {
         token: email,
       );
     } on MissingPluginException {
-      await _api.addSubscription(
-        externalId: _externalId(),
-        anonymousId: _anonymousId(),
-        type: SubscriptionType.email,
-        token: email,
+      await _fallback.register(
+        _identity,
+        {'type': SubscriptionType.email.wire, 'token': email},
       );
     }
   }
@@ -78,11 +83,9 @@ class UserManager {
         token: phoneE164,
       );
     } on MissingPluginException {
-      await _api.addSubscription(
-        externalId: _externalId(),
-        anonymousId: _anonymousId(),
-        type: SubscriptionType.sms,
-        token: phoneE164,
+      await _fallback.register(
+        _identity,
+        {'type': SubscriptionType.sms.wire, 'token': phoneE164},
       );
     }
   }
@@ -96,12 +99,7 @@ class UserManager {
         token: email,
       );
     } on MissingPluginException {
-      await _api.removeSubscription(
-        externalId: _externalId(),
-        anonymousId: _anonymousId(),
-        type: SubscriptionType.email,
-        token: email,
-      );
+      await _fallback.remove(_identity, SubscriptionType.email, email);
     }
   }
 
@@ -114,12 +112,7 @@ class UserManager {
         token: phoneE164,
       );
     } on MissingPluginException {
-      await _api.removeSubscription(
-        externalId: _externalId(),
-        anonymousId: _anonymousId(),
-        type: SubscriptionType.sms,
-        token: phoneE164,
-      );
+      await _fallback.remove(_identity, SubscriptionType.sms, phoneE164);
     }
   }
 

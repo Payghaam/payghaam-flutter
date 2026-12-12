@@ -49,6 +49,15 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # The plugin ships through Swift Package Manager only (0.2.6+).
+  # Building this example from a checkout whose folder is not named
+  # `payghaam_flutter` (e.g. `payghaam-flutter`, the repo name) fails with
+  # "unable to override package 'payghaam_flutter'": Flutter names the plugin's
+  # package link after the folder (flutter/flutter#186881, fixed upstream in
+  # #188647, not in a stable release yet). Apps that install from pub.dev are
+  # not affected. Until then, clone into a folder named payghaam_flutter.
+  config:
+    enable-swift-package-manager: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

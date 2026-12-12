@@ -45,15 +45,26 @@ class ApiClient {
     String path,
     Map<String, dynamic> body,
   ) async {
+    return (await _sendOrQueueReporting(method, path, body)).response;
+  }
+
+  /// [_sendOrQueue] that also says whether the server accepted the call or it
+  /// was parked, so a channel is only remembered as registered once the
+  /// server has it.
+  Future<({Map<String, dynamic> response, bool sent})> _sendOrQueueReporting(
+    String method,
+    String path,
+    Map<String, dynamic> body,
+  ) async {
     try {
       final res = await rawRequest(method, path, body);
       unawaited(queue?.flush());
-      return res;
+      return (response: res, sent: true);
     } catch (e) {
       final q = queue;
       if (q != null && OfflineQueue.isRetryable(e)) {
         await q.enqueue(method, path, body);
-        return <String, dynamic>{};
+        return (response: <String, dynamic>{}, sent: false);
       }
       rethrow;
     }
@@ -110,6 +121,25 @@ class ApiClient {
       if (subscriptions != null) 'subscriptions': subscriptions,
       if (deviceContext != null) ...deviceContext,
     });
+  }
+
+  /// [identify] that resolves true when the server accepted it and false when
+  /// it was parked in the offline queue. Used by the batched fallback path.
+  Future<bool> identifyReporting({
+    String? externalId,
+    String? anonymousId,
+    String? language,
+    List<Map<String, dynamic>>? subscriptions,
+    Map<String, dynamic>? deviceContext,
+  }) async {
+    final result = await _sendOrQueueReporting('POST', '/users', {
+      if (externalId != null) 'externalId': externalId,
+      if (anonymousId != null) 'anonymousId': anonymousId,
+      if (language != null) 'language': language,
+      if (subscriptions != null) 'subscriptions': subscriptions,
+      if (deviceContext != null) ...deviceContext,
+    });
+    return result.sent;
   }
 
   /// Register a channel subscription (push token / email / phone) for a user.

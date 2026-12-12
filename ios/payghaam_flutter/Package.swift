@@ -16,13 +16,12 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
-        // Canonical native SDK, resolved from its own repo (not a local path —
-        // payghaam-ios and payghaam-flutter are separate repos). Only exercised
-        // by SPM-based consumers; the CocoaPods path (the tested integration,
-        // via payghaam_flutter.podspec) resolves the equivalent 'Payghaam' pod
-        // through the consuming app's Podfile instead.
-        // Live Activities APIs require 0.1.4+.
-        .package(url: "https://github.com/payghaam/payghaam-ios.git", from: "0.1.6"),
+        // Canonical native SDK, resolved from its own repo by git tag (not a
+        // local path — payghaam-ios and payghaam-flutter are separate repos).
+        // The only iOS distribution since 0.2.6: CocoaPods Trunk went read-only
+        // on 2 December 2026, and the `Payghaam` pod stops at 0.1.8.
+        // clearBridgeIdentity(anonymousId:) and batched registration require 0.1.9+.
+        .package(url: "https://github.com/payghaam/payghaam-ios.git", from: "0.1.9"),
     ],
     targets: [
         .target(

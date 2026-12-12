@@ -7,7 +7,8 @@ See [DESIGN.md](./DESIGN.md) for architecture and the native-push strategy.
 
 ## Prerequisites
 
-- Flutter ≥ 3.10.0, Dart SDK ≥ 3.0.0 (`>=3.0.0 <4.0.0`)
+- Flutter ≥ 3.44.0
+- **iOS: Swift Package Manager enabled** (see below)
 - iOS 15.0+ deployment target
 - Android `minSdk` 21+
 - A Payghaam project + SDK-type API key (dashboard → Project → API keys)
@@ -16,8 +17,39 @@ See [DESIGN.md](./DESIGN.md) for architecture and the native-push strategy.
 
 ```yaml
 dependencies:
-  payghaam_flutter: ^0.2.0
+  payghaam_flutter: ^0.2.6
 ```
+
+### iOS: Swift Package Manager only (0.2.6+)
+
+From 0.2.6, the iOS side ships through **Swift Package Manager only**.
+CocoaPods Trunk became read-only on 2 December 2026, so newer native iOS SDK
+releases cannot be published there.
+
+- **Flutter 3.44 or later** is required. Older Flutter resolves to 0.2.5 on its
+  own, which still installs through CocoaPods.
+- **SPM must be on.** If it is off, `pod install` stops with a message saying
+  so. Turn it on for every project:
+
+  ```bash
+  flutter config --enable-swift-package-manager
+  ```
+
+  or for one app, in its `pubspec.yaml`:
+
+  ```yaml
+  flutter:
+    config:
+      enable-swift-package-manager: true
+  ```
+
+- **Moving from 0.2.5 (CocoaPods):** after upgrading, run
+  `flutter clean && flutter pub get && cd ios && pod install`. That takes the
+  old `payghaam_flutter` pod out of `ios/Pods`. If it stays in the workspace
+  next to the Swift package, Xcode fails with `multiple similar targets
+  'payghaam_flutter'`.
+- **To stay on CocoaPods,** pin `payghaam_flutter: 0.2.5`. It keeps working,
+  but gets no further iOS changes.
 
 ## Automate native setup
 
@@ -34,7 +66,7 @@ That is the `flutterfire configure` equivalent for this plugin. It is idempotent
 | Platform | What the CLI writes | Still manual |
 |---|---|---|
 | **Android** | Google services Gradle plugin (`settings.gradle(.kts)` + `app/build.gradle(.kts)`), minSdk ≥ 21 / JVM 17 if those are hardcoded too low | `android/app/google-services.json` from Firebase; FCM service-account JSON in the Payghaam dashboard; optional deep-link intent-filter |
-| **iOS** | Push + App Group entitlements, `PayghaamAppGroup`, Background Modes (`remote-notification`), `PayghaamNSE` target + `NotificationService.swift` from this package, CocoaPods `target 'PayghaamNSE'` **or** SPM `Payghaam` on that target | APNs `.p8` / Key ID / Team ID / Bundle ID in the Payghaam dashboard; enable the App Group on the App ID if Xcode signing asks |
+| **iOS** | Push + App Group entitlements, `PayghaamAppGroup`, Background Modes (`remote-notification`), `PayghaamNSE` target + `NotificationService.swift` from this package, SPM `Payghaam` on that target (a `PayghaamNSE` target already in your Podfile is left as is) | APNs `.p8` / Key ID / Team ID / Bundle ID in the Payghaam dashboard; enable the App Group on the App ID if Xcode signing asks |
 
 Then initialize in Dart as in [Quick start](#quick-start) and call
 `shareConfig` with the same App Group id the CLI printed (convention
@@ -148,7 +180,7 @@ The plugin implements `application(_:didReceiveRemoteNotification:fetchCompletio
 and forwards to `Payghaam.shared.handleRemoteNotification(...)` so push-to-start
 / suspended updates still mint and POST update tokens.
 
-Requires Payghaam iOS **≥ 0.1.4** (CocoaPods / SPM).
+Requires Payghaam iOS **≥ 0.1.4** (Swift Package Manager from plugin 0.2.6).
 
 ### Dart
 
@@ -232,7 +264,7 @@ This plugin is a thin wrapper over the canonical native SDKs (`sdks/ios`,
 
 - **iOS/Android**: `initialize`/`login`/`trackEvent`/`user.addTag(s)`/push
   registration/receipt reporting all delegate to the native SDK (via a
-  CocoaPods/SPM dependency on iOS, a Gradle composite build on Android), which
+  Swift Package Manager dependency on iOS, Maven Central on Android), which
   owns the HTTP client and offline queue. Dart only owns tap dispatch,
   deep-link fallback, and foreground/session timing — deliberately, so those
   don't get double-handled by both the native SDK's own machinery and the

@@ -25,8 +25,9 @@ The CLI (idempotent, safe to re-run) writes:
 - `PayghaamAppGroup` in Runner and NSE `Info.plist`
 - A `PayghaamNSE` Notification Service Extension target in `ios/Runner.xcodeproj`
 - `ios_extension/NotificationService.swift` copied from this package into that target
-- CocoaPods `target 'PayghaamNSE' do pod 'Payghaam' end` when a Podfile exists,
-  or the Payghaam iOS SDK as an SPM dependency of `PayghaamNSE` when it does not
+- The Payghaam iOS SDK as a Swift Package dependency of `PayghaamNSE`. A
+  `PayghaamNSE` target an earlier install put in your Podfile is left as is:
+  linking the SDK both ways would put it in the extension twice
 
 Still manual: upload an APNs Auth Key (`.p8`) plus Key ID, Team ID, and Bundle ID
 in the Payghaam dashboard → Project → Channels → iOS · APNs; enable the App Group
@@ -94,9 +95,10 @@ await push.shareConfig(
    [`ios_extension/NotificationService.swift`](./ios_extension/NotificationService.swift).
    It calls into the canonical `Payghaam` package (`import Payghaam`), so
    add that as a dependency of the **new NSE target** — Xcode → NSE target →
-   **General → Frameworks and Libraries → +** (if using CocoaPods, add a
-   `target 'PayghaamNSE' do pod 'Payghaam', :path => '...' end` block to
-   your Podfile and re-run `pod install` instead).
+   **General → Frameworks and Libraries → + → Add Package Dependency…**, URL
+   `https://github.com/payghaam/payghaam-ios.git`, from `0.1.9`. The plugin
+   ships through Swift Package Manager only from 0.2.6; CocoaPods Trunk is
+   read-only and stops at 0.1.8.
 3. NSE target → **Signing & Capabilities** → add **App Groups** → the **same**
    group id as the app.
 4. NSE target → `Info.plist` → add the same `PayghaamAppGroup` key/value.
@@ -195,9 +197,8 @@ silently breaks the shared container the NSE reads from.
 **NSE target fails to build with `Payghaam` (or `import Payghaam`) not found.**
 Cause: Xcode doesn't share the app target's dependencies with extension
 targets, so the NSE needs its own. Fix: add `Payghaam` under the NSE target's
-**Frameworks and Libraries** (SPM), or for CocoaPods add a
-`target 'PayghaamNSE' do pod 'Payghaam', :path => '...' end` block to the
-Podfile and re-run `pod install`.
+**Frameworks and Libraries** as a Swift Package
+(`https://github.com/payghaam/payghaam-ios.git`, from `0.1.9`).
 
 **Tapping a push with an `ek_url` deep link opens the app but never navigates.**
 Cause: no URL Type is registered for the scheme, so `openURL` has nowhere to

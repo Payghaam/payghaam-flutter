@@ -139,7 +139,7 @@ class PayghaamFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
         result.success(null)
       }
       "apiClearIdentity" -> {
-        Payghaam.clearBridgeIdentity(context)
+        Payghaam.clearBridgeIdentity(context, args?.get("anonymousId") as? String)
         result.success(null)
       }
       "apiSetLanguage" -> bridgeCall(result) {

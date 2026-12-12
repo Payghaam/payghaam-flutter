@@ -72,6 +72,23 @@ void main() {
         editor.ensureRunnerEntitlements('Runner/Runner.entitlements'), isFalse);
   });
 
+  test('finds the app target in a project Flutter migrated to SPM', () {
+    // Flutter's SPM migration writes packageProductDependencies ahead of isa
+    // in the Runner target. The installer used to require isa to come first,
+    // so it found no app target in any app that had switched to SPM.
+    final fixture = File('example/ios/Runner.xcodeproj/project.pbxproj');
+    final original = fixture.readAsStringSync();
+    expect(
+      RegExp(r'Runner \*/ = \{\s*packageProductDependencies')
+          .hasMatch(original),
+      isTrue,
+      reason: 'the example app is SPM-migrated; this test relies on that',
+    );
+    final editor = PbxprojEditor(original);
+    expect(editor.appTargetId, '97C146ED1CF9000F007C117D');
+    expect(editor.runnerConfigs(), hasLength(3));
+  });
+
   test('maxIosVersion prefers the higher deployment target', () {
     expect(maxIosVersion('13.0', '15.0'), '15.0');
     expect(maxIosVersion('16.6', '15.0'), '16.6');

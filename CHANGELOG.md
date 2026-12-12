@@ -1,3 +1,25 @@
+## 0.2.6
+
+* Channel registration is batched: email, SMS and push registered close
+  together leave as one `POST /sdk/users`, and an unchanged value is not
+  re-sent for 24 hours. Login sends its link, session ping and push token as
+  one request.
+* Logout hands this device's push token to the new guest straight away, and
+  native adopts the anonymous id Dart rotated to instead of minting its own.
+* **Breaking (iOS): Swift Package Manager only, and Flutter 3.44 or later.**
+  CocoaPods Trunk became read-only on 2 December 2026, so the Payghaam iOS SDK
+  this release needs (0.1.9) cannot be published there. With SPM turned off,
+  `pod install` now stops and says how to turn it on, instead of leaving the
+  plugin out of the app without a word. Apps on older Flutter resolve to
+  0.2.5, which still installs through CocoaPods. To stay on CocoaPods, pin
+  `payghaam_flutter: 0.2.5`. Upgrading from 0.2.5: run `flutter clean`, then
+  `pod install` in `ios/`, so the old pod leaves the workspace (see the
+  README).
+* `dart run payghaam_flutter:install` links the notification service extension
+  to the iOS SDK through Swift Package Manager.
+* Native SDKs: Android `com.payghaam:payghaam:0.1.10`, iOS Payghaam `0.1.9`
+  (Swift Package).
+
 ## 0.2.5
 
 * Identity: `anonymousId`, language override, custom aliases, `removeEmail`,

@@ -1,20 +1,22 @@
-Pod::Spec.new do |s|
-  s.name             = 'payghaam_flutter'
-  s.version          = '0.2.5'
-  s.summary          = 'Payghaam Flutter SDK — iOS APNs integration.'
-  s.description      = 'Native iOS push (APNs) registration and notification handling for the Payghaam Flutter SDK.'
-  s.homepage         = 'https://github.com/payghaam/payghaam-flutter'
-  s.license          = { :type => 'MIT' }
-  s.author           = { 'Payghaam' => 'dev@payghaam.com' }
-  s.source           = { :git => 'https://github.com/payghaam/payghaam-flutter.git', :tag => s.version.to_s }
-  s.source_files     = 'payghaam_flutter/Sources/payghaam_flutter/**/*.swift'
-  s.dependency 'Flutter'
-  # Canonical native SDK, published to the CocoaPods trunk as the `Payghaam`
-  # pod. Pinned so a native SDK fix ships only when this repo bumps it.
-  # The identity methods this wrapper calls reached trunk in 0.1.8.
-  # 0.1.5–0.1.7 were tagged and never published, so a lower floor cannot resolve.
-  s.dependency 'Payghaam', '>= 0.1.8'
-  s.platform         = :ios, '15.0'
-  s.swift_version    = '5.0'
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
-end
+# payghaam_flutter 0.2.6+ is distributed through Swift Package Manager only
+# (see payghaam_flutter/Package.swift).
+#
+# CocoaPods Trunk became read-only on 2 December 2026, so the `Payghaam` pod
+# stops at 0.1.8, and this plugin needs the 0.1.9 APIs. Flutter never reads
+# this file when Swift Package Manager is on: its podhelper skips any plugin
+# that has a Package.swift. It exists for the app that has SPM turned off,
+# where a plugin without a podspec is skipped silently. That app would build,
+# lose the native plugin, and send through the HTTP fallback without APNs,
+# so this stops the build and says what to do instead.
+raise Pod::Informative, <<~MSG
+  payghaam_flutter 0.2.6 and later require Swift Package Manager on iOS
+  (Flutter 3.44 or later). CocoaPods is no longer supported.
+
+  Turn it on:   flutter config --enable-swift-package-manager
+  Or, for one app only, in its pubspec.yaml:
+    flutter:
+      config:
+        enable-swift-package-manager: true
+
+  To stay on CocoaPods, pin payghaam_flutter: 0.2.5
+MSG

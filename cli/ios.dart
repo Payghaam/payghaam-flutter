@@ -3,7 +3,6 @@ import 'dart:io';
 import 'log.dart';
 import 'pbxproj.dart';
 import 'plist.dart';
-import 'podfile.dart';
 import 'project.dart';
 
 const nseName = 'PayghaamNSE';
@@ -46,9 +45,11 @@ void configureIos(InstallProject project, InstallLog log,
   _ensureRunnerInfoPlist(ios, appGroup, log);
   _ensureRunnerEntitlements(ios, pbx, appGroup, log);
   _writeNseFiles(project, ios, appGroup, log);
-  _updatePbxproj(pbxFile, pbx, deployment, log,
-      hasPodfile: File('${ios.path}/Podfile').existsSync());
-  _updatePodfile(ios, log);
+  final podfile = File('${ios.path}/Podfile');
+  final nseViaPods = podfile.existsSync() &&
+      RegExp("target\\s+['\"]$nseName['\"]")
+          .hasMatch(podfile.readAsStringSync());
+  _updatePbxproj(pbxFile, pbx, deployment, log, nseViaPods: nseViaPods);
 
   if (pbx.hasNseTarget || log.dryRun) {
     log.ok('Notification Service Extension target: $nseName');
@@ -66,11 +67,10 @@ void configureIos(InstallProject project, InstallLog log,
     "After login(), call shareConfig(appGroup: '$appGroup', apiBase: ..., apiKey: ..., externalId: ...).",
   );
 
-  if (File('${ios.path}/Podfile').existsSync() && !log.dryRun) {
-    log.remain(
-      'Run `cd ios && pod install` (or `flutter build ios`) to pull Payghaam into $nseName.',
-    );
-  }
+  log.remain(
+    'payghaam_flutter needs Swift Package Manager on iOS (Flutter 3.44+): '
+    'run `flutter config --enable-swift-package-manager` if it is off.',
+  );
 }
 
 File? _findPbxproj(Directory ios) {
@@ -298,7 +298,7 @@ void _updatePbxproj(
   PbxprojEditor pbx,
   String deployment,
   InstallLog log, {
-  required bool hasPodfile,
+  required bool nseViaPods,
 }) {
   if (pbx.hasNseTarget) {
     log.ok('Xcode project already has the $nseName target');
@@ -313,7 +313,13 @@ void _updatePbxproj(
     }
   }
 
-  if (!hasPodfile) {
+  // SPM, because CocoaPods Trunk went read-only on 2 December 2026 and the
+  // `Payghaam` pod stops at 0.1.8. An extension an earlier install already
+  // wired through the Podfile keeps that: 0.1.8 still serves the extension,
+  // and adding the package as well would link the SDK into it twice.
+  if (nseViaPods) {
+    log.ok("$nseName already gets Payghaam from the Podfile; left as is");
+  } else {
     final spm = pbx.ensurePayghaamSpm();
     if (spm != null) {
       log.changedLine(spm);
@@ -327,18 +333,4 @@ void _updatePbxproj(
       pbxFile.writeAsStringSync(pbx.content);
     }
   }
-}
-
-void _updatePodfile(Directory ios, InstallLog log) {
-  final file = File('${ios.path}/Podfile');
-  if (!file.existsSync()) return;
-  final result = ensurePayghaamNseTarget(file.readAsStringSync());
-  if (!result.changed) {
-    log.ok("Podfile already has target '$nseName'");
-    return;
-  }
-  if (!log.dryRun) {
-    file.writeAsStringSync(result.content);
-  }
-  log.changedLine(result.message!);
 }

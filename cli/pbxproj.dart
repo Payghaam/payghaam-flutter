@@ -405,10 +405,11 @@ $configListEntries\t\t\t);
   }
 
   /// Adds the published Payghaam iOS SDK as an SPM dependency of PayghaamNSE.
-  /// Used when the host app has no CocoaPods Podfile.
+  /// Used unless an earlier install already wired PayghaamNSE through the Podfile.
   String? ensurePayghaamSpm({
     String url = 'https://github.com/payghaam/payghaam-ios.git',
-    String minimumVersion = '0.1.0',
+    // The first release with what this plugin calls; see ios/payghaam_flutter/Package.swift.
+    String minimumVersion = '0.1.9',
   }) {
     String? nseId;
     for (final t in _nativeTargets()) {
@@ -449,9 +450,10 @@ $configListEntries\t\t\t);
       created = true;
     }
 
-    var productId = RegExp(
-      r'([A-F0-9]{24}) /\* Payghaam \*/ = \{\s*isa = XCSwiftPackageProductDependency;',
-    ).firstMatch(content)?.group(1);
+    var productId = _objectsOfIsa('XCSwiftPackageProductDependency')
+        .where((o) => o.comment == 'Payghaam')
+        .firstOrNull
+        ?.id;
 
     if (productId == null) {
       productId = newId();
@@ -497,10 +499,10 @@ $configListEntries\t\t\t);
   }
 
   String? _findEmbedExtensionsPhaseId() {
-    final match = RegExp(
-      r'([A-F0-9]{24}) /\* Embed Foundation Extensions \*/ = \{\s*isa = PBXCopyFilesBuildPhase',
-    ).firstMatch(content);
-    return match?.group(1);
+    return _objectsOfIsa('PBXCopyFilesBuildPhase')
+        .where((o) => o.comment == 'Embed Foundation Extensions')
+        .firstOrNull
+        ?.id;
   }
 
   void _insertInSection(String section, String objects) {
@@ -578,16 +580,34 @@ $configListEntries\t\t\t);
 
   List<_NativeTarget> _nativeTargets() {
     final out = <_NativeTarget>[];
-    for (final m in RegExp(
-      r'([A-F0-9]{24}) /\* ([^*]+) \*/ = \{\s*isa = PBXNativeTarget;',
-    ).allMatches(content)) {
-      final id = m.group(1)!;
-      final body = _objectBody(id) ?? '';
-      final name = _unquote(_setting(body, 'name') ?? m.group(2)!.trim());
+    for (final (:id, :comment, :body) in _objectsOfIsa('PBXNativeTarget')) {
+      final name = _unquote(_setting(body, 'name') ?? comment);
       final productType = _unquote(_setting(body, 'productType') ?? '');
       out.add(_NativeTarget(id: id, name: name, productType: productType));
     }
     return out;
+  }
+
+  /// Every object of one `isa`, wherever `isa` sits in its body.
+  ///
+  /// Matching `= {\s*isa = …` assumed `isa` is the first key, which Xcode
+  /// writes but Flutter does not: its Swift Package Manager migration puts
+  /// `packageProductDependencies` ahead of `isa` in the Runner target, and the
+  /// installer then found no app target in any app that had switched to SPM.
+  Iterable<({String id, String comment, String body})> _objectsOfIsa(
+      String isa) sync* {
+    final header = RegExp(r'\n\t\t([A-F0-9]{24}) /\* ([^*]+) \*/ = \{');
+    final key = RegExp('(?:^|[{;\\s])isa = ${RegExp.escape(isa)};');
+    for (final m in header.allMatches(content)) {
+      // Read the body from the brace this match ends on, rather than looking
+      // the id up again: a lookup per object rescans the whole file each time.
+      final close = _matching(content, m.end - 1, '{', '}');
+      if (close < 0) continue;
+      final body = content.substring(m.start + 1, close + 1);
+      if (key.hasMatch(body)) {
+        yield (id: m.group(1)!, comment: m.group(2)!.trim(), body: body);
+      }
+    }
   }
 
   String? _setting(String body, String key) {
