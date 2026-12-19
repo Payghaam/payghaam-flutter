@@ -89,7 +89,8 @@ class ApiBridge {
 
   Future<void> startInAppSession() => _invoke('inAppStartSession', {});
 
-  Future<void> trackScreen(String? name) => _invoke('trackScreen', {'name': name});
+  Future<void> trackScreen(String? name) =>
+      _invoke('trackScreen', {'name': name});
 
   Future<void> setLanguage(String? language) =>
       _invoke('apiSetLanguage', {'language': language});
