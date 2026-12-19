@@ -150,6 +150,16 @@ public class PayghaamFlutterPlugin: NSObject, FlutterPlugin, UNUserNotificationC
       let anonymousId = (call.arguments as? [String: Any])?["anonymousId"] as? String
       MainActor.assumeIsolated { Payghaam.shared.clearBridgeIdentity(anonymousId: anonymousId) }
       result(nil)
+    case "inAppStartSession":
+      // Method-channel calls arrive on the main thread.
+      MainActor.assumeIsolated { Payghaam.shared.bridgeStartInAppSession() }
+      result(nil)
+
+    case "trackScreen":
+      let name = (call.arguments as? [String: Any])?["name"] as? String
+      MainActor.assumeIsolated { Payghaam.shared.trackScreen(name) }
+      result(nil)
+
     case "apiSetLanguage":
       let lang = (call.arguments as? [String: Any])?["language"] as? String
       Task {
