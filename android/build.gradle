@@ -51,7 +51,8 @@ dependencies {
     // floating) so consumers get a reproducible build and this repo controls
     // exactly when a native SDK fix ships. 0.1.10 adds batched channel
     // registration and clearBridgeIdentity(context, anonymousId), which
-    // apiClearIdentity calls; it does not compile against 0.1.9.
-    implementation "com.payghaam:payghaam:0.1.10"
+    // apiClearIdentity calls; it does not compile against 0.1.9. 0.2.0 adds
+    // in-app messages, whose session the plugin starts (inAppStartSession).
+    implementation "com.payghaam:payghaam:0.2.0"
     implementation 'androidx.core:core-ktx:1.13.1'
 }

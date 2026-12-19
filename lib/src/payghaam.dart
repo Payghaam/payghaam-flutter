@@ -215,14 +215,40 @@ class Payghaam with WidgetsBindingObserver {
       _reportError(e, 'getInitialNotification');
     }
 
-    unawaited(
-        _syncDeviceProfile(sessionStart: _sessions.noteForegroundResume()));
+    final freshSession = _sessions.noteForegroundResume();
+    unawaited(_syncDeviceProfile(sessionStart: freshSession));
+    if (freshSession) unawaited(_startInAppSession());
+  }
+
+  /// In-app messages live in the native SDK, but a wrapper owns session
+  /// timing, so the native side is told when a session starts. Web and desktop
+  /// have no native in-app engine yet; there this does nothing.
+  Future<void> _startInAppSession() async {
+    try {
+      await _bridge.startInAppSession();
+    } on MissingPluginException {
+      // No native engine on this platform.
+    } catch (e) {
+      _reportError(e, 'startInAppSession');
+    }
+  }
+
+  /// The screen the user is on, for in-app messages limited to screens.
+  Future<void> trackScreen(String? name) async {
+    try {
+      await _bridge.trackScreen(name);
+    } on MissingPluginException {
+      // No native engine on this platform.
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(_onForeground());
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _sessions.noteBackground();
     }
   }
 
@@ -234,6 +260,7 @@ class Payghaam with WidgetsBindingObserver {
     if (!_canSend) return;
     if (!_sessions.noteForegroundResume()) return;
     unawaited(_syncDeviceProfile(sessionStart: true));
+    unawaited(_startInAppSession());
   }
 
   /// One identify per call site; concurrent callers share a single in-flight request.
@@ -253,6 +280,7 @@ class Payghaam with WidgetsBindingObserver {
       final ctx = await DeviceContext.collect(
         sessionStart: false,
         pushPermission: _pushPermission,
+        languageOverride: _language,
       );
       final json = ctx.toJson();
       try {
@@ -401,6 +429,7 @@ class Payghaam with WidgetsBindingObserver {
       final ctx = await DeviceContext.collect(
         sessionStart: false,
         pushPermission: _pushPermission,
+        languageOverride: _language,
       );
       final json = ctx.toJson();
       try {
@@ -505,7 +534,10 @@ class Payghaam with WidgetsBindingObserver {
     _registeredToken = token;
     if (!_canSend) return;
     try {
-      final ctx = await DeviceContext.collect(pushPermission: _pushPermission);
+      final ctx = await DeviceContext.collect(
+        pushPermission: _pushPermission,
+        languageOverride: _language,
+      );
       final type = platform ?? _push.subscriptionType;
       final deviceOs = ctx.osVersion != null
           ? '${ctx.os ?? ''} ${ctx.osVersion}'.trim()

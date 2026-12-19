@@ -17,7 +17,7 @@ See [DESIGN.md](./DESIGN.md) for architecture and the native-push strategy.
 
 ```yaml
 dependencies:
-  payghaam_flutter: ^0.2.6
+  payghaam_flutter: ^0.3.0
 ```
 
 ### iOS: Swift Package Manager only (0.2.6+)

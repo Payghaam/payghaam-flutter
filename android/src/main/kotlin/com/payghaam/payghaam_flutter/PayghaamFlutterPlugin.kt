@@ -142,6 +142,14 @@ class PayghaamFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
         Payghaam.clearBridgeIdentity(context, args?.get("anonymousId") as? String)
         result.success(null)
       }
+      "inAppStartSession" -> {
+        Payghaam.bridgeStartInAppSession(activity)
+        result.success(null)
+      }
+      "trackScreen" -> {
+        Payghaam.trackScreen(call.argument<String>("name"))
+        result.success(null)
+      }
       "apiSetLanguage" -> bridgeCall(result) {
         val lang = args?.get("language") as? String
         Payghaam.bridgeSetLanguage(lang)
@@ -281,6 +289,9 @@ class PayghaamFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
 
   override fun onAttachedToActivity(binding: ActivityPluginBinding) {
     activity = binding.activity
+    // In-app messages show over this Activity; the native SDK registered its
+    // lifecycle callbacks after it had already resumed.
+    Payghaam.bridgeAttachInAppActivity(binding.activity)
     binding.addOnNewIntentListener(this)
     binding.addRequestPermissionsResultListener(this)
     handleIntent(binding.activity.intent)
@@ -288,6 +299,7 @@ class PayghaamFlutterPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
 
   override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
     activity = binding.activity
+    Payghaam.bridgeAttachInAppActivity(binding.activity)
     binding.addOnNewIntentListener(this)
     binding.addRequestPermissionsResultListener(this)
   }

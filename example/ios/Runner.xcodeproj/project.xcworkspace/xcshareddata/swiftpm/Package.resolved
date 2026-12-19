@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/payghaam/payghaam-ios.git",
       "state" : {
-        "revision" : "0d38b3fe59639afe3ce0ef2e3742e5a9759b2c47",
-        "version" : "0.1.9"
+        "revision" : "8b6b7a8aa50655e1307137d5e21fdd098cd390bc",
+        "version" : "0.2.0"
       }
     }
   ],

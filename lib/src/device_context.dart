@@ -46,9 +46,14 @@ class DeviceContext {
         if (sessionStart) 'sessionStart': true,
       };
 
+  /// [languageOverride] is the language set with `user.setLanguage`. It wins
+  /// over the device locale: every profile sync sends this context, and the
+  /// phone's language here put the server back to it about a second after the
+  /// user chose another one.
   static Future<DeviceContext> collect({
     bool sessionStart = false,
     String? pushPermission,
+    String? languageOverride,
   }) async {
     Map<dynamic, dynamic>? native;
     try {
@@ -64,7 +69,9 @@ class DeviceContext {
 
     return DeviceContext(
       country: _str(native?['country']) ?? locale.countryCode,
-      language: _str(native?['language']) ?? locale.languageCode,
+      language: _str(languageOverride) ??
+          _str(native?['language']) ??
+          locale.languageCode,
       timezone: _str(native?['timezone']) ?? _fallbackTimezone(),
       os: _str(native?['os']) ?? fallbackOs,
       osVersion: _str(native?['osVersion']),
@@ -112,17 +119,37 @@ class DeviceContext {
   }
 }
 
-/// Debounces foreground resumes — a new session after ≥30s in the background.
+/// Decides when a foreground resume starts a new session: the first one, and
+/// any that follows at least 30s in the background.
+///
+/// The gap is measured from when the app left the foreground, not from when
+/// the session began. Measuring from the start made every resume after the
+/// first 30s of use a new session, so a user who tapped a link in an in-app
+/// message and came straight back saw the same message again — the session
+/// reset is what clears its per-session cap.
 class SessionTracker {
+  SessionTracker({DateTime Function()? clock}) : _now = clock ?? DateTime.now;
+
   static const _gap = Duration(seconds: 30);
-  DateTime? _lastSessionAt;
+  final DateTime Function() _now;
+  bool _started = false;
+  DateTime? _backgroundedAt;
+
+  /// The app left the foreground. Only the first call of a background spell
+  /// counts: inactive and paused both arrive on the way out.
+  void noteBackground() {
+    if (_started) _backgroundedAt ??= _now();
+  }
 
   bool noteForegroundResume() {
-    final now = DateTime.now();
-    if (_lastSessionAt != null && now.difference(_lastSessionAt!) < _gap) {
-      return false;
+    if (!_started) {
+      _started = true;
+      return true;
     }
-    _lastSessionAt = now;
-    return true;
+    final since = _backgroundedAt;
+    // Still in the foreground: several call sites ask during one launch.
+    if (since == null) return false;
+    _backgroundedAt = null;
+    return _now().difference(since) >= _gap;
   }
 }

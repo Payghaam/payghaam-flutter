@@ -27,6 +27,34 @@ class _PayghaamExampleAppState extends State<PayghaamExampleApp> {
   String? _localActivityId;
   final List<StreamSubscription<dynamic>> _subs = [];
 
+  // Set with --dart-define to run initialize → login → setLanguage on launch,
+  // so the demo can be driven on a simulator without tapping. Language is
+  // stored per user, not per device, which is why each platform logs in as its
+  // own user by default.
+  static const _autoLanguage = String.fromEnvironment('PG_AUTORUN_LANGUAGE');
+  static const _userOverride = String.fromEnvironment('PG_EXTERNAL_ID');
+  String get _externalId => _userOverride.isNotEmpty
+      ? _userOverride
+      : 'example-user-${Platform.isAndroid ? 'android' : 'ios'}';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_autoLanguage.isNotEmpty) unawaited(_autorun());
+  }
+
+  Future<void> _autorun() async {
+    await _initialize();
+    await _login();
+    await Payghaam.instance.requestPushPermission();
+    await _setLanguage(_autoLanguage);
+  }
+
+  Future<void> _setLanguage(String language) async {
+    await Payghaam.instance.user.setLanguage(language);
+    setState(() => _status = 'Language set to $language for $_externalId');
+  }
+
   @override
   void dispose() {
     for (final s in _subs) {
@@ -61,8 +89,8 @@ class _PayghaamExampleAppState extends State<PayghaamExampleApp> {
   }
 
   Future<void> _login() async {
-    await Payghaam.instance.login('example-user');
-    setState(() => _status = 'Logged in as example-user');
+    await Payghaam.instance.login(_externalId);
+    setState(() => _status = 'Logged in as $_externalId');
   }
 
   Future<void> _trackEvent() async {
@@ -189,7 +217,7 @@ class _PayghaamExampleAppState extends State<PayghaamExampleApp> {
     return MaterialApp(
       home: Scaffold(
         appBar: AppBar(title: const Text('Payghaam Example')),
-        body: Padding(
+        body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -204,6 +232,24 @@ class _PayghaamExampleAppState extends State<PayghaamExampleApp> {
               FilledButton(
                 onPressed: _initialized ? _login : null,
                 child: const Text('Login'),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _initialized ? () => _setLanguage('en') : null,
+                      child: const Text('Language: English'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _initialized ? () => _setLanguage('ar') : null,
+                      child: const Text('Language: Arabic'),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               FilledButton(
