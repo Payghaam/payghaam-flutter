@@ -1,3 +1,16 @@
+## 0.3.0
+
+* In-app messages on iOS and Android. Messages designed in the dashboard show
+  on top of the app when their trigger fires (app open, an event, a screen),
+  with the priority, frequency and display conditions set there. Buttons can
+  open a link, tag the user, track an event or ask for push permission.
+  `trackScreen(name)` tells the SDK which screen the user is on, for messages
+  limited to screens.
+* The language set with `user.setLanguage` is no longer replaced by the
+  phone's own locale on the next profile sync.
+* Native SDKs: Android `com.payghaam:payghaam:0.2.0`, iOS Payghaam `0.2.0`
+  (Swift Package).
+
 ## 0.2.6
 
 * Channel registration is batched: email, SMS and push registered close

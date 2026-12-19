@@ -20,8 +20,9 @@ let package = Package(
         // local path — payghaam-ios and payghaam-flutter are separate repos).
         // The only iOS distribution since 0.2.6: CocoaPods Trunk went read-only
         // on 2 December 2026, and the `Payghaam` pod stops at 0.1.8.
-        // clearBridgeIdentity(anonymousId:) and batched registration require 0.1.9+.
-        .package(url: "https://github.com/payghaam/payghaam-ios.git", from: "0.1.9"),
+        // clearBridgeIdentity(anonymousId:) and batched registration require 0.1.9+;
+        // in-app messages (bridgeStartInAppSession, trackScreen) require 0.2.0+.
+        .package(url: "https://github.com/payghaam/payghaam-ios.git", from: "0.2.0"),
     ],
     targets: [
         .target(
