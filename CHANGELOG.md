@@ -1,3 +1,13 @@
+## 0.3.1
+
+* Android: apps can set the notification icon. Name a one-colour drawable in
+  `AndroidManifest.xml` as `com.payghaam.sdk.notification_icon`; Firebase's
+  `com.google.firebase.messaging.default_notification_icon` works too. Before
+  this the launcher icon was always used, which Android draws as a solid blob
+  when it is full-colour. It is still the fallback. See ANDROID_SETUP.md.
+* Native SDKs: Android `com.payghaam:payghaam:0.2.1`, iOS Payghaam `0.2.0`
+  (Swift Package).
+
 ## 0.3.0
 
 * In-app messages on iOS and Android. Messages designed in the dashboard show

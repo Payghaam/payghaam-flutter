@@ -144,9 +144,21 @@ that include `ek_message_id` (the worker already does this).
 
 ## Notes
 
-- The plugin shows notifications via its own `payghaam_default` channel and a
-  default small icon (`applicationInfo.icon`). Supply a proper monochrome
-  notification icon for production.
+- The plugin shows notifications via its own `payghaam_default` channel.
+- Set a notification icon (0.3.1+). Android draws it from its alpha channel
+  only, so a full-colour launcher icon shows as a solid blob. Add a one-colour
+  drawable on a transparent background and name it inside `<application>` in
+  `android/app/src/main/AndroidManifest.xml`:
+
+  ```xml
+  <meta-data
+      android:name="com.payghaam.sdk.notification_icon"
+      android:resource="@drawable/ic_notification" />
+  ```
+
+  Without it the SDK uses Firebase's
+  `com.google.firebase.messaging.default_notification_icon` if you set that,
+  and otherwise your launcher icon.
 - Android 13+ requires the runtime `POST_NOTIFICATIONS` permission, which
   `requestPushPermission()` triggers.
 - If you enable R8/ProGuard minification, verify push notifications and
