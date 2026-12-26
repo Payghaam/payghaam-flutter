@@ -273,7 +273,3 @@ This plugin is a thin wrapper over the canonical native SDKs (`sdks/ios`,
   (push was never supported there either), so Dart falls back to its own
   `package:http`-based client automatically when the native plugin isn't
   present. That's the one place this SDK still makes its own HTTP calls.
-
-## Docs follow-up
-
-PRs that change native setup or the public Dart API get a bot comment pointing at the matching pages in [payghaam-mono](https://github.com/Payghaam/payghaam-mono) (`/docs/sdk/flutter`). Mono also clones this public repo weekly and can open the docs PR there. See [`.github/DOCS-FOLLOW-UP.md`](.github/DOCS-FOLLOW-UP.md).
